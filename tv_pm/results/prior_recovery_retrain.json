@@ -1,0 +1,44 @@
+{
+  "delta": 0.02190000841505061,
+  "n_eval": 2000,
+  "rows": [
+    {
+      "method": "LPN Iterative recovery  [tripwire]",
+      "resid_rel_median": 0.12914865911283263,
+      "resid_rel_p90": 0.5965818905310531,
+      "ratio_to_delta": 5.89719678025677,
+      "cost": "3.1 s (inversion)",
+      "inversion_cert": 0.0006295617896134404,
+      "preimage_linf": 2.3588831424713135,
+      "diverged": true
+    },
+    {
+      "method": "One-shot recovery",
+      "resid_rel_median": 0.13365204242658907,
+      "resid_rel_p90": 0.6394094659954896,
+      "ratio_to_delta": 6.102830642509605,
+      "cost": "0.01 s (fwd)"
+    },
+    {
+      "method": "Direct fit",
+      "resid_rel_median": 0.08071239941064995,
+      "resid_rel_p90": 0.21190625465995855,
+      "ratio_to_delta": 3.685496273836177,
+      "cost": "0.01 s (fwd)"
+    }
+  ],
+  "alphas": {
+    "0.0": {
+      "resid_median": 0.12914865911283263,
+      "preimage_linf": 2.3588831424713135,
+      "diverged": true,
+      "seconds": 3.116851329803467,
+      "inversion_cert_median": 0.0006295617896134404
+    }
+  },
+  "corr_J_ATV": {
+    "Direct fit": 0.9828261312761531,
+    "One-shot recovery": 0.9691692587322548,
+    "LPN Iterative recovery": 0.9521623517383347
+  }
+}

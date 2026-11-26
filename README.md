@@ -1,268 +1,145 @@
-# What's in a Prior? Learned Proximal Networks for Inverse Problems
+# Learned proximal networks for (non-)convex high-dimensional Hamilton–Jacobi PDEs
 
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+Based on
+[What's in a Prior? Learned Proximal Networks for Inverse Problems](https://openreview.net/pdf?id=kNPcOaqC5r)
+(Fang, Buchanan, Sulam, ICLR 2024); the repository began as a fork of the
+Sulam-Group implementation.
 
-This is the official implementation of the paper [What's in a Prior? Learned Proximal Networks for Inverse Problems](https://openreview.net/pdf?id=kNPcOaqC5r) @ [ICLR 2024](https://iclr.cc/Conferences/2024)
+---
 
-by [Zhenghan Fang](https://zhenghanfang.github.io/), [Sam Buchanan](https://sdbuchanan.com/), and [Jeremias Sulam](https://sites.google.com/view/jsulam)
+## The two recoveries
 
-[[`Paper`](https://openreview.net/pdf?id=kNPcOaqC5r)] [[`Project`](https://zhenghanfang.github.io/learned-proximal-networks/)] [[`Talk`](https://iclr.cc/virtual/2024/poster/17978)] [[`Slides`](https://slides.com/zhenghanfang/iclr2024/fullscreen)] [[`Poster`](https://iclr.cc/media/PosterPDFs/ICLR%202024/17978.png?t=1714588084.3620567)] [[`BibTeX`](#references)]
+We learn a convex potential ψ(y) = ½‖y‖² − S(y,1) = (J + ½‖·‖²)\*(y), so that
+∇ψ = prox_J. From ψ we recover the prior J in two ways:
 
---------------------
+| | method | cost | parameters |
+|---|---|---|---|
+| **LPN Iterative recovery** (baseline) | invert ∇ψ(y) = x per query, then J(x) = ⟨x,y⟩ − ψ(y) − ½‖x‖² | one optimization problem per query | α (a regularization weight that biases the recovered prior at order α) |
+| **One-shot recovery** (ours) | fit a second network G ≈ ψ\*, then J(x) = G(x) − ½‖x‖² | one forward pass | none |
 
-<img src="assets/method_overview_2.png" width="85%">
+LPN Iterative recovery is Algorithm 2 of Fang et al. Under a symmetric protocol the two recoveries
+are comparable: in the most recent sweep, LPN Iterative recovery attained the lower error in 7
+of 12 configurations. We therefore claim that One-shot recovery matches a fully tuned
+inversion baseline while requiring no per-query optimization; we do not claim
+that either recovery dominates the other.
 
-We propose *learned proximal networks* (LPN), a new class of deep neural networks that *exactly implement the proximal operator* of a general learned function. Such an LPN implicitly learns a regularization function for inverse problems that can be characterized and evaluated, shedding light onto what has been learned from data and improving the interpretability of learning-based solutions. In turn, we present a new training problem, dubbed *proximal matching*, that provably promotes the recovery of the correct regularization term (i.e., the log of the data distribution). Moreover, we show convergence for PnP reconstruction algorithms using LPN with minimal and verifiable assumptions.
+---
 
-
-
-- Laplacian example: the proximal operator $f_\theta$ and log-prior $R_\theta$ learned by LPN for the Laplacian distribution, trained via the $\ell_2$, $\ell_1$, or proximal matching ($\mathcal{L}_{PM}$) loss.
-
-<img src="assets/laplacian_compact.png" width="85%">
-<!-- ![Learning Laplacian](assets/laplacian_compact.png) -->
-
-- Deblurring on CelebA, $\sigma_{blur}=1.0$, $\sigma_{noise}=0.02$
-
-<img src="assets/blur=1.0_noise=0.02.png" width="90%"/>
-
-- Deblurring on CelebA, $\sigma_{blur}=1.0$, $\sigma_{noise}=0.04$
-
-<img src="assets/blur=1.0_noise=0.04.png" width="90%"/>
-
-- Sparse-view tomographic reconstruction on MayoCT
-
-<img src="assets/tomo.png" width="75%"/>
-
-- Compressed sensing on MayoCT (compression rate = 1/16)
-
-<img src="assets/cs_measurements_16384.png" width="75%"/>
-
-
-## Installation
-The code is implemented with Python 3.9.16 and PyTorch 1.12.0. Install the conda environment by
+## Layout
 
 ```
-conda env create -f environment.yml
+src/            single source of truth
+  network.py      the Softplus ICNN (one network, used for both ψ and G)
+  conv_icnn.py    the convolutional ICNN (locality + shift invariance)
+  targets.py      exact S, J, ψ, and the preimage map, per family
+  train.py        mini-batch MSE training, step-based budget
+  gradfit.py      gradient-supervised training (train_grad) + Units
+  recovery.py     both recoveries + the shared certificates
+  invert.py       the convex inverter (LPN Iterative recovery)
+  plotting.py     cross-sections
+  diagnostics.py  in-distribution figures (see below)
+
+bin/            thin configurations; the mathematics lives in src/
+  _run.py         the pipeline: data → ψ → G → both recoveries → figures
+  quadratic_l1.py  negl1.py  concave_quad.py  minplus.py    (--dim d)
+  run_all.py      sweep driver → logs/summary.csv
+  plot.py         regenerate figures from a checkpoint, without retraining
+  not_in_paper/   maxplus_case3/4 — complete experiments, not reported in the manuscript
+
+notebooks/      the paper's experiments, one executed notebook per family
+tv_pm/          the TV posterior-mean (imaging) experiment; its own README
+pnp_reg/        the plug-and-play registration experiments; its own README
+tests/          regression tests for the targets and the pipeline
+ext/            the upstream LPN repository, verbatim, + PROVENANCE.md + its license
+legacy/         old_notebooks/ (the original notebooks, superseded) + slurm/
+logs/           run output. Tracked: ckpt/, *_metrics.json, summary*.csv,
+                superseded/ (provenance for the audit's numbers). Ignored:
+                transcripts and per-run figures (regenerable via bin/plot.py)
+figs/           the figures the audit embeds  (committed)
 ```
 
-Install the `lpn` package
+`numerics_audit.tex` compiles from this directory (its figures live in `figs/`).
 
-```
-pip install -e .
-```
+## Install
 
-## Dataset Preparation
-
-The datasets are placed in `data/` folder.
-
-### MNIST
-
-The dataset is already in `data/mnist` with the following structure:
-
-```
-data/
-└── mnist
-    ├── labels.npy
-    └── mnist.npy
+```bash
+conda env create -f environment.yml     # python >= 3.10, torch (CPU)
+conda activate lpn_env
 ```
 
-### CelebA
+No `pip install` step is required: the code imports as `from src...`, and the
+scripts run from this directory.
 
-Download files of the CelebA dataset, as defined in the filelist in [torchvision](https://github.com/pytorch/vision)'s CelebA class:
+## Run
 
-`img_align_celeba.zip, list_attr_celeba.txt, identity_CelebA.txt, list_bbox_celeba.txt, list_landmarks_align_celeba.txt, list_eval_partition.txt`
-
-directly from the authors' [google drive link](https://drive.google.com/drive/folders/0B7EVK8r0v71pWEZsZE9oNnFzTm8?resourcekey=0-5BR16BdXnb8hVj6CNHKzLg&usp=drive_link), and place them in `data/celeba/celeba`. Unzip `img_align_celeba.zip`. You may use the following commands to download the files automatically:
-
-```
-pip install gdown
-mkdir data/celeba/celeba
-cd data/celeba/celeba
-gdown --id 0B7EVK8r0v71pZjFTYXZWM3FlRnM
-gdown --id 0B7EVK8r0v71pY0NSMzRuSXJEVkk
-gdown --id 0B7EVK8r0v71pTzJIdlJWdHczRlU
-gdown --id 0B7EVK8r0v71pd0FJY3Blby1HUTQ
-gdown --id 0B7EVK8r0v71pbThiMVRxWXZ4dU0
-gdown --id 0B7EVK8r0v71pblRyaVFSWGxPY0U
-gdown --id 1_ee_0u7vcNLOfNLegJRHmolfH5ICW-XS
-unzip img_align_celeba.zip
+```bash
+python bin/quadratic_l1.py --dim 8            # one family, one dimension
+python bin/quadratic_l1.py --dim 2 --smoke    # ~1 min sanity check
+python bin/run_all.py --dims 2 4 8            # sweep → logs/summary.csv
 ```
 
-The resulting directory should have the following structure:
+Each run writes `logs/ckpt/<run>_{psi,G}.pth`, `logs/<run>_metrics.json`, and a
+cross-section figure. A configuration takes ≈ 30 min on CPU (width 256,
+S = 250 000 steps).
 
-```
-data/
-└── celeba
-    └── celeba
-        ├── img_align_celeba (unzipped from img_align_celeba.zip)
-        ├── identity_CelebA.txt
-        ├── list_attr_celeba.txt
-        ├── list_bbox_celeba.txt
-        ├── list_eval_partition.txt
-        └── list_landmarks_align_celeba.txt
-```
+Runs above d = 8 are opt-in: `run_all.py` refuses them without
+`--allow-high-dim`. They are costly, and the high-dimensional diagnostics
+require care (see `numerics_audit.tex`).
 
-### MayoCT
+## Figures
 
-Download the dataset from the authors' [google drive link](https://drive.google.com/drive/folders/1gKytBtkTtGxBLRcNInx2OLty4Gie3pCX?usp=sharing), and place it in `data/mayoct`. See the authors' [github repo](https://github.com/Subhadip-1/unrolling_meets_data_driven_regularization) and [paper](https://arxiv.org/abs/2106.03538) for more details.
+Because every run checkpoints, figures regenerate from weights in ≈ 3 minutes
+instead of a ≈ 28-minute retrain:
 
-The resulting directory should have the following structure:
-
-```
-data/
-└── mayoct
-    └── mayo_data_arranged_patientwise
-        ├── test
-        │   ├── FBP
-        │   ├── Phantom
-        │   └── Sinogram
-        └── train
-            ├── FBP
-            ├── Phantom
-            └── Sinogram
+```bash
+python bin/plot.py --family quadratic_l1 --dim 16 --open
 ```
 
-## How to Run the Code
+This produces, for any family and dimension:
 
-Code of the main functionalities of LPN is placed in the `lpn` folder.
+- **cross-section** — the classical axis slice. Reliable at d = 2 but
+  misleading at d ≳ 8: the slice pins the remaining d − 1 coordinates at zero,
+  a region that carries no training data in high dimension (see
+  `numerics_audit.tex`).
+- **conditional cross-section** — varies x₁ while drawing the remaining
+  coordinates from the training distribution, with each curve centered at
+  x₁ = 0; the in-distribution replacement for the axis slice. For separable
+  priors the exact curves collapse to a single line.
+- **typical ray** — the profile along t·𝟙/√d, which lies in the bulk of the
+  training distribution.
+- **predicted vs. true** — Ĵ(x) against J(x) over the test set, one panel per
+  route; independent of any choice of slice.
+- **prox scatter** — the learned ∇ψ against the exact prox_J. This diagnoses
+  the first network, which both recoveries share: LPN Iterative recovery inverts it and One-shot recovery is
+  fitted to its image, so its error bounds both.
+- **preimage scatter** — ∇G(x) against the analytic preimage y\*(x). This
+  checks the one-shot recovery's defining identity, ∇G = (∇ψ)⁻¹, directly.
 
-Code for repoducing the experiments in the paper is placed in the `exps` folder.
+## Experimental protocol
 
-### Laplacian Experiment
+- **Training box.** ψ is trained on [−A,A]^d, where A is the smallest
+  half-width such that ∇ψ maps the training box onto the query box [−4,4]^d;
+  `problem.train_halfwidth(a)` computes A for each family. Both recoveries require
+  this: LPN Iterative recovery evaluates ψ at preimages that leave the query box, and One-shot recovery
+  trains G at inputs that lie strictly inside it. All errors are reported on
+  the query box.
+- **Training budget.** The budget is S = 250 000 optimizer steps with
+  N = 15 000·d training samples and mini-batches of 512. The learning rate is
+  10⁻³, reduced by a factor of 10 at 50 % and 75 % of S. Epochs are a derived
+  quantity and are not reported. The schedule of the reference implementation
+  is not reused: that implementation trains full batch, so one of its epochs
+  corresponds to one gradient step, and its decay cadence presumes exact
+  gradients.
+- **No early stopping.** The networks under-fit rather than overfit, and early
+  stopping truncated training on validation noise. The checkpoint with the
+  best validation error is kept instead.
+- **LPN Iterative recovery reporting.** LPN Iterative recovery is reported at the better of α ∈ {0, 0.1},
+  with diverged solves excluded. A zero prox residual does not certify
+  convergence, since ∇ψ(y) → x along a diverging minimizing sequence.
+- **Error metric.** Absolute RMSE is not comparable across dimensions, because
+  ‖J‖ grows like 2d; relative error is reported.
 
-To reproduce the Laplacian experiment, use code in `exps/laplacian/`.
+## License
 
-1. Train: `laplacian_train.ipynb`
-
-2. Test: `laplacian_test.ipynb`
-
-3. Visualize results
-
-- Plot Fig. 1 in the paper: `viz_compact.ipynb`
-- Plot Fig. 6 in the supplementary of paper: `viz_supp.ipynb`
-
-Outputs (figures, models, and results) will be saved in `exps/laplacian/experiments/`.
-
-### MNIST Experiment
-
-Code for reproducing the MNIST experiment is in `exps/mnist/`.
-
-1. Train:
-
-```
-bash exps/mnist/train_mnist.sh
-```
-
-- Model will be saved at `exps/mnist/experiments/mnist/model.pt`.
-
-- We also provide the [pretrained model](#pretrained-checkpoints).
-
-2. Compute prior:
-
-```
-bash exps/mnist/prior_mnist.sh
-```
-
-- Results will be saved in `exps/mnist/experiments/mnist/prior`.
-
-
-3. Visualize results (Figures 3 and 7 in paper)
-
-- Learned prior at example images: `notebooks/viz_img_and_prior.ipynb`
-
-- Violin plot over all images: `notebooks/viz_violin.ipynb`
-
-- Set `perturb_mode` in the notebooks to `gaussian`, `convex`, or `blur` for different perturbation modes.
-
-- Figures will be saved in `exps/mnist/experiments/mnist/figures`.
-
-### CelebA Experiment
-
-Code for reproducing the CelebA experiment is in `exps/celeba/`.
-
-1. Train:
-
-```
-bash exps/celeba/train.sh
-```
-
-- Two models will be trained with different noise levels (0.05 and 0.1), saved in `exps/celeba/models/lpn/s={0.05, 0.1}/model.pt`.
-
-- We also provide the [pretrained models](#pretrained-checkpoints).
-
-2. Deblurring using trained LPN:
-
-```
-python exps/celeba/test.py --sigma_blur [BLUR LEVEL] --sigma_noise [NOISE LEVEL]
-```
-
-- E.g., `python exps/celeba/test.py --sigma_blur 1.0 --sigma_noise 0.02` will run deblurring using LPN for Gaussian kernel with standard deviation of $\sigma_{blur}=1.0$ and noise std of $\sigma_{noise}=0.02$.
-- `sigma_blur` can be chosen from {1.0, 2.0}, `sigma_noise` can be chosen from {0.02, 0.04}.
-- Results will be saved in `exps/celeba/results/inverse/deblur/blur=[BLUR LEVEL]_noise=[NOISE LEVEL]/admm/lpn/{x,y,xhat}`. `x` and `y` contain the clean images and blurred observation, respectively. `xhat` contains the deblurred images.
-
-<!-- 3. Visualize
-
-- Figures: `notebooks/reports/celeba/viz_deblur.ipynb`
-
-- Numerical results: `notebooks/reports/celeba/table_deblur.ipynb` -->
-
-### MayoCT Experiment
-
-Code for reproducing the MayoCT experiment is in `exps/mayoct/`.
-
-1. Train:
-
-```
-bash exps/mayoct/train.sh
-```
-
-- Model will be saved in `exps/mayoct/models/lpn/s=0.1`.
-
-- We also provide the [pretrained model](#pretrained-checkpoints).
-
-2. Tomography reconstruction using LPN:
-
-```
-python exps/mayoct/inverse_mayoct_tomo.py
-```
-
-- Results will be saved in `exps/mayoct/results/inverse/mayoct/tomo/num_angles=200_det_shape=400_noise=2.0/lpn`. `x`: ground truth, `y`: measurements, `xhat`: LPN reconstruction, `fbp`: FBP reconstruction. Average PSNR and SSIM of LPN reconstructions are saved in `xhat/recon_log.txt`.
-
-3. Compressed sensing (CS) using LPN:
-
-```
-bash exps/mayoct/test_cs.sh
-```
-
-- Results will be saved in `exps/mayoct/results/inverse/mayoct/cs/M=[NUM OF MEASUREMENTS]_noise=0.001/lpn`. `x`: ground truth, `y`: measurements, `xhat`: LPN reconstruction, `ls`: least squares reconstruction. Average PSNR and SSIM of LPN reconstructions are saved in `xhat/recon_log.txt`.
-
-<!-- 4. Visualize
-
-- Figures: `experiments_code/ct/notebooks/vis_ct_{cs, ct}.ipynb`
-
-- Numerical results: `experiments_code/ct/notebooks/table.ipynb` -->
-
-## Pretrained checkpoints
-
-All checkpoints are provided in this [Google drive](https://drive.google.com/drive/folders/1qtOra7EDas8gDXGHMsCfSjjIqdvnnb5E?usp=sharing).
-
-## Acknowledgements
-
-- [scico](https://github.com/lanl/scico)
-- [Prox-PnP](https://github.com/samuro95/Prox-PnP)
-- [unrolling_meets_data_driven_regularization](https://github.com/Subhadip-1/unrolling_meets_data_driven_regularization)
-- [odl](https://odlgroup.github.io/odl/)
-
-
-## References
-
-If you find the code useful, please consider citing
-```bib
-@inproceedings{
-    fang2024whats,
-    title={What's in a Prior? Learned Proximal Networks for Inverse Problems},
-    author={Zhenghan Fang and Sam Buchanan and Jeremias Sulam},
-    booktitle={The Twelfth International Conference on Learning Representations},
-    year={2024}
-}
-```
+MIT (see `LICENSE`), except `ext/lpn/`, which is the upstream LPN code and
+keeps its own Apache 2.0 license (`ext/lpn/LICENSE`).

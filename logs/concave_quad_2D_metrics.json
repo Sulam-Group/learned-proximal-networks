@@ -1,0 +1,56 @@
+{
+  "name": "concave_quad_2D",
+  "dim": 2,
+  "hidden": 256,
+  "query_halfwidth": 4.0,
+  "train_halfwidth": 4.0,
+  "preimage_bound": 2.0,
+  "n_train": 30000,
+  "steps": 250000,
+  "invert_alphas": [
+    0.0,
+    0.1
+  ],
+  "invert_alpha_best": 0.0,
+  "route1_rmse_per_alpha": {
+    "0.0": 0.002364033052028497,
+    "0.1": 0.009484338954657456
+  },
+  "route1_diverged_per_alpha": {
+    "0.0": false,
+    "0.1": false
+  },
+  "route1_all_alphas_diverged": false,
+  "psi_val_mse": 2.494055024726549e-06,
+  "G_val_mse": 5.873826466995524e-06,
+  "prior_rmse_route1": 0.002364033052028497,
+  "prior_rmse_route2": 0.0034275111483040295,
+  "route1_preimage_excess": 0.9799882173538208,
+  "route2_preimage_excess": 1.0022610425949097,
+  "route1_median_prox_residual": 0.0008620957651364575,
+  "route2_median_prox_residual": 0.007055295740274222,
+  "route1_median_fy_gap": 0.0005005924540633089,
+  "route2_median_fy_gap": 0.00044464097930019264,
+  "route1_max_preimage_linf": 1.9599764347076416,
+  "route2_max_preimage_linf": 2.0045220851898193,
+  "route2_yk_reach": 8.019209861755371,
+  "route2_frac_query_uncovered": 0.0,
+  "route1_diagnostic": {
+    "rmse": 0.002364033052028497,
+    "median_prox_residual": 0.0008620957651364575,
+    "p90_prox_residual": 0.012603395355067949,
+    "median_fy_gap": 0.0005005924540633089,
+    "max_preimage_linf": 1.9599764347076416,
+    "n_points": 1000
+  },
+  "route2_diagnostic": {
+    "rmse": 0.0034275111483040295,
+    "median_prox_residual": 0.007055295740274222,
+    "p90_prox_residual": 0.02231609093189102,
+    "median_fy_gap": 0.00044464097930019264,
+    "max_preimage_linf": 2.0045220851898193,
+    "n_points": 1000
+  },
+  "min_inner_weight": 0.0,
+  "plot": "/Users/gabrielpl/Claude/research/work_papers/dl_hj_eq/numerics/logs/concave_quad_2D_cross_sections.png"
+}

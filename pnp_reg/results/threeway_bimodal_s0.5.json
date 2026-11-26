@@ -1,0 +1,52 @@
+{
+  "sigma": 0.5,
+  "t": 0.25,
+  "steps": 50000,
+  "exact_u_min_curv": -0.9112791018232766,
+  "inversion": {
+    "cert_median": 0.0007240691073463479,
+    "cert_max": 0.0024493711661037593,
+    "preimage_linf": 2.461439371109009,
+    "iters": 10000,
+    "lr": 0.01,
+    "alpha": 0.0
+  },
+  "rows": [
+    {
+      "method": "Iterative",
+      "cls": "1-semiconvex",
+      "cost": "inversion/query",
+      "rel_l2": 0.01555478022054759,
+      "u_min_curv": -0.8600260522021291,
+      "perp_rel_l2": 0.14621513735070188,
+      "perp_worst": 0.226088161664421,
+      "resid_median": 0.12968506659711504,
+      "resid_p90": 0.22312791083431002,
+      "score_s": 79.97240114212036
+    },
+    {
+      "method": "Two-network",
+      "cls": "1-semiconvex",
+      "cost": "forward",
+      "rel_l2": 0.03011149026896495,
+      "u_min_curv": -0.9298095703123076,
+      "perp_rel_l2": 0.0043220164078175485,
+      "perp_worst": 0.12163580817304409,
+      "resid_median": 0.03208817861552612,
+      "resid_p90": 0.04622669481917256,
+      "score_s": 0.09138774871826172
+    },
+    {
+      "method": "One-network",
+      "cls": "convex",
+      "cost": "forward",
+      "rel_l2": 0.15916909015953426,
+      "u_min_curv": 0.001049041748046875,
+      "perp_rel_l2": 0.012655410928827625,
+      "perp_worst": 0.057334353169828156,
+      "resid_median": 0.05997317479715805,
+      "resid_p90": 0.16570054396715053,
+      "score_s": 0.06504607200622559
+    }
+  ]
+}
